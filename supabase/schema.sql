@@ -188,7 +188,7 @@ CREATE TABLE IF NOT EXISTS public.menu_items (
   CONSTRAINT menu_items_dietary_type_chk CHECK (dietary_type IN ('veg', 'egg', 'non_veg')),
   CONSTRAINT menu_items_variants_chk CHECK (public.is_valid_variants(variants)),
   CONSTRAINT menu_items_image_url_chk CHECK (
-    image_url IS NULL OR image_url ~ '^https://'
+    image_url IS NULL OR image_url ~ '^(https://|/images/)'
   ),
   CONSTRAINT menu_items_sort_order_chk CHECK (sort_order >= 0)
 );

@@ -4,6 +4,7 @@ import { unstable_cache } from 'next/cache';
 import { cookies } from 'next/headers';
 import { CACHE_TAGS } from '@/lib/constants';
 import {
+  DEFAULT_DISH_IMAGES,
   SEED_CATEGORIES,
   SEED_MENU_ITEMS,
   SEED_STORE_SETTINGS,
@@ -156,15 +157,21 @@ function normalizeMenuItem(raw: Record<string, unknown>): MenuItem {
     ? (raw.variants as VariantOption[])
     : [];
 
+  const slug = String(raw.slug);
+  const rawImageUrl =
+    typeof raw.image_url === 'string' && raw.image_url.trim().length > 0
+      ? raw.image_url.trim()
+      : null;
+
   return {
     id: String(raw.id),
     category_id: String(raw.category_id),
-    slug: String(raw.slug),
+    slug,
     name: String(raw.name),
     description: typeof raw.description === 'string' ? raw.description : null,
     dietary_type: raw.dietary_type as MenuItem['dietary_type'],
     variants,
-    image_url: typeof raw.image_url === 'string' ? raw.image_url : null,
+    image_url: rawImageUrl ?? DEFAULT_DISH_IMAGES[slug] ?? null,
     is_available: Boolean(raw.is_available),
     is_featured: Boolean(raw.is_featured),
     sort_order: typeof raw.sort_order === 'number' ? raw.sort_order : 0,

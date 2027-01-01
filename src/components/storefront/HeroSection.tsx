@@ -112,10 +112,10 @@ export function HeroSection({ settings, kitchenStatus }: HeroSectionProps) {
           <div className="order-2 text-center lg:order-1 lg:col-span-6 lg:pl-14 lg:text-left">
             <div className="relative inline-block">
               <h1
-                className="font-display text-forest tracking-[-0.01em] drop-shadow-[0_2px_0_rgba(255,253,247,0.9)]"
+                className="font-display text-forest pb-1 tracking-[-0.01em] drop-shadow-[0_2px_0_rgba(255,253,247,0.9)]"
                 style={{
                   fontSize: 'clamp(2.75rem, 6.4vw, 5.15rem)',
-                  lineHeight: 1.06,
+                  lineHeight: 1.28,
                 }}
               >
                 Bougainvillea
@@ -125,7 +125,7 @@ export function HeroSection({ settings, kitchenStatus }: HeroSectionProps) {
                 viewBox="0 0 280 18"
                 aria-hidden="true"
                 focusable="false"
-                className="mx-auto -mt-1 h-3.5 w-56 text-magenta sm:w-72 lg:mx-0 lg:w-80"
+                className="mx-auto mt-1 h-3 w-52 text-magenta sm:w-68 lg:mx-0 lg:w-76"
               >
                 <path
                   d="M6 12 C62 3, 185 2, 272 10 C220 15, 92 16, 12 14 Z"
@@ -135,7 +135,7 @@ export function HeroSection({ settings, kitchenStatus }: HeroSectionProps) {
               </svg>
             </div>
 
-            <p className="mt-1 text-sm font-extrabold tracking-[0.26em] text-forest uppercase sm:text-base lg:text-lg">
+            <p className="mt-2.5 text-sm font-extrabold tracking-[0.26em] text-forest uppercase sm:mt-3 sm:text-base lg:text-lg">
               CLOUD KITCHEN
             </p>
 

@@ -192,7 +192,7 @@ export function DishCard({
                 loading="lazy"
                 decoding="async"
                 onError={() => setImgFailed(true)}
-                className="h-full w-full object-cover"
+                className="h-full w-full scale-[1.06] object-cover"
               />
             ) : (
               <div className="relative flex h-full w-full items-center justify-center">

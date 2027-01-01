@@ -173,7 +173,7 @@ seed_items (
     true,  2)
 )
 INSERT INTO public.menu_items (
-  category_id, slug, name, description, dietary_type, variants, is_available, is_featured, sort_order
+  category_id, slug, name, description, dietary_type, variants, image_url, is_available, is_featured, sort_order
 )
 SELECT
   cat.id,
@@ -182,6 +182,10 @@ SELECT
   s.description,
   s.dietary_type,
   s.variants,
+  CASE
+    WHEN s.slug IN ('egg-bhurji-2-paratha', 'aloo-paratha-pickle', 'egg-thali', 'fish-thali') THEN NULL
+    ELSE '/images/menu/' || s.slug || '.webp'
+  END,
   true,
   s.is_featured,
   s.sort_order
@@ -193,7 +197,8 @@ ON CONFLICT (slug) DO UPDATE SET
   description  = EXCLUDED.description,
   dietary_type = EXCLUDED.dietary_type,
   variants     = EXCLUDED.variants,
+  image_url    = COALESCE(public.menu_items.image_url, EXCLUDED.image_url),
   is_featured  = EXCLUDED.is_featured,
   sort_order   = EXCLUDED.sort_order;
--- Deliberately omits image_url & is_available from DO UPDATE so re-running seed
--- preserves live uploaded photos and current Sold Out states.
+-- Uses COALESCE on image_url and omits is_available from DO UPDATE so re-running
+-- seed preserves live uploaded photos and current Sold Out states.

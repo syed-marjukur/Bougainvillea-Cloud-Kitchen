@@ -106,8 +106,8 @@ const upsertMenuItemSchema = z.object({
     .nullable()
     .transform((val) => (val && val.length > 0 ? val : null))
     .refine(
-      (val) => val === null || /^https:\/\/\S+$/i.test(val),
-      'Image URL must start with https://.'
+      (val) => val === null || /^(https:\/\/|\/images\/)\S+$/i.test(val),
+      'Image URL must start with https:// or /images/.'
     ),
   is_available: z.boolean(),
   is_featured: z.boolean(),
