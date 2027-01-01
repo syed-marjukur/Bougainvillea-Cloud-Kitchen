@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+next-env.d.ts
+
+# Environment variables (keep example template)
+.env*
+!.env.example
+
+# Testing
+playwright-report/
+test-results/
+
+# Deployment & misc
+.vercel/
+*.tsbuildinfo
+.DS_Store
