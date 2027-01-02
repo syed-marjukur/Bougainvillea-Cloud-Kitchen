@@ -182,10 +182,7 @@ SELECT
   s.description,
   s.dietary_type,
   s.variants,
-  CASE
-    WHEN s.slug IN ('egg-bhurji-2-paratha', 'aloo-paratha-pickle', 'egg-thali', 'fish-thali') THEN NULL
-    ELSE '/images/menu/' || s.slug || '.webp'
-  END,
+  '/images/menu/' || s.slug || '.webp',
   true,
   s.is_featured,
   s.sort_order

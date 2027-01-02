@@ -437,3 +437,21 @@ CREATE POLICY menu_images_admin_delete
   ON storage.objects FOR DELETE
   TO authenticated
   USING (bucket_id = 'menu-images' AND public.is_admin());
+
+-- ----------------------------------------------------------------------------
+-- Explicit Table Grants (required on newer hardened Supabase projects)
+-- Row Level Security policies above still enforce row-level & admin checks.
+-- ----------------------------------------------------------------------------
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+
+GRANT SELECT ON public.categories, public.menu_items, public.store_settings
+  TO anon, authenticated;
+
+GRANT INSERT, UPDATE, DELETE ON public.categories, public.menu_items
+  TO authenticated;
+
+GRANT UPDATE ON public.store_settings
+  TO authenticated;
+
+GRANT SELECT ON public.admin_users
+  TO authenticated;
