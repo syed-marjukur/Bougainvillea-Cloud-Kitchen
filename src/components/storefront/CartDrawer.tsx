@@ -1,9 +1,16 @@
 'use client';
 
+import { useState, useSyncExternalStore } from 'react';
 import {
   AlertTriangle,
-  ArrowRight,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  ExternalLink,
+  MapPin,
+  MessageCircle,
   Minus,
   Plus,
   ShoppingBag,
@@ -13,19 +20,40 @@ import {
 } from 'lucide-react';
 import { DietaryBadge } from '@/components/ui/DietaryBadge';
 import { SlideDrawer } from '@/components/ui/ModalDrawer';
+import { useToast } from '@/components/ui/ToastProvider';
+import { DEFAULT_DELIVERY_POLICY_NOTE } from '@/lib/constants';
 import type { KitchenStatus } from '@/lib/time-ist';
 import { cn, formatINR } from '@/lib/utils';
+import {
+  buildWhatsAppOrderUrl,
+  formatWhatsAppMessage,
+  generateOrderRef,
+} from '@/lib/whatsapp';
 import type { ReconciliationReport } from '@/store/cart-store';
 import type {
   CartItem,
   CartItemKey,
+  OptionalOrderDetails,
   PricingSummary,
+  StoreSettings,
 } from '@/types/database';
+
+const OPTIONAL_DETAILS_STORAGE_KEY = 'bck-order-note-v1';
+
+const EMPTY_SUB = () => () => {};
+function readSavedOrderDetails(): string {
+  try {
+    return window.localStorage.getItem(OPTIONAL_DETAILS_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
 
 interface CartDrawerProps {
   open: boolean;
   items: CartItem[];
   pricing: PricingSummary;
+  settings: StoreSettings;
   kitchenStatus: KitchenStatus | null;
   reconciliation: ReconciliationReport | null;
   onClose: () => void;
@@ -34,13 +62,15 @@ interface CartDrawerProps {
   onRemove: (key: CartItemKey) => void;
   onClearCart: () => void;
   onDismissReconciliation: () => void;
-  onProceedToCheckout: () => void;
+  onBeforeOrder: () => boolean;
+  onOrderCreated: (orderRef: string) => void;
 }
 
 export function CartDrawer({
   open,
   items,
   pricing,
+  settings,
   kitchenStatus,
   reconciliation,
   onClose,
@@ -49,71 +79,282 @@ export function CartDrawer({
   onRemove,
   onClearCart,
   onDismissReconciliation,
-  onProceedToCheckout,
+  onBeforeOrder,
+  onOrderCreated,
 }: CartDrawerProps) {
+  const { showToast } = useToast();
   const canOrder = kitchenStatus ? kitchenStatus.canOrder : true;
   const isPreorder = kitchenStatus?.isPreorder ?? false;
+  const policyNote =
+    settings.delivery_policy_note?.trim() || DEFAULT_DELIVERY_POLICY_NOTE;
+
+  const savedRaw = useSyncExternalStore(
+    EMPTY_SUB,
+    readSavedOrderDetails,
+    () => ''
+  );
+  let savedDefaults: OptionalOrderDetails = {};
+  if (savedRaw) {
+    try {
+      savedDefaults = JSON.parse(savedRaw) as OptionalOrderDetails;
+    } catch {
+      savedDefaults = {};
+    }
+  }
+
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [localityDraft, setLocalityDraft] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
+
+  const locality =
+    localityDraft ??
+    (typeof savedDefaults.locality === 'string' ? savedDefaults.locality : '');
+  const note =
+    noteDraft ??
+    (typeof savedDefaults.note === 'string' ? savedDefaults.note : '');
+
+  const [handoffRef, setHandoffRef] = useState<string | null>(null);
+  const [handoffUrl, setHandoffUrl] = useState<string | null>(null);
+  const [handoffMessage, setHandoffMessage] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  // Reset confirmation view whenever bag changes or drawer closes
+  const [prevSignature, setPrevSignature] = useState('');
+  const cartSignature = `${open}-${items.map((i) => `${i.key}:${i.quantity}`).join(',')}`;
+  if (prevSignature !== cartSignature) {
+    setPrevSignature(cartSignature);
+    if (handoffUrl !== null && (!open || items.length === 0)) {
+      setHandoffRef(null);
+      setHandoffUrl(null);
+      setHandoffMessage(null);
+      setCopied(false);
+    }
+  }
+
+  function persistOptionalDetails(nextLocality: string, nextNote: string) {
+    try {
+      window.localStorage.setItem(
+        OPTIONAL_DETAILS_STORAGE_KEY,
+        JSON.stringify({ locality: nextLocality, note: nextNote })
+      );
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }
+
+  function handlePlaceOrder() {
+    if (items.length === 0) {
+      showToast('Your bag is empty.', 'warning');
+      return;
+    }
+
+    if (!canOrder && kitchenStatus) {
+      showToast(kitchenStatus.sublabel, 'error');
+      return;
+    }
+
+    if (!onBeforeOrder()) {
+      return;
+    }
+
+    const effectiveStatus: KitchenStatus = kitchenStatus ?? {
+      state: 'OPEN',
+      isOpen: true,
+      canOrder: true,
+      isPreorder: false,
+      label: 'Open Now',
+      sublabel: 'Freshly cooked to order',
+    };
+
+    const orderRef = generateOrderRef();
+    const message = formatWhatsAppMessage({
+      orderRef,
+      details: { locality, note },
+      items,
+      pricing,
+      settings,
+      kitchenStatus: effectiveStatus,
+    });
+    const url = buildWhatsAppOrderUrl(settings.whatsapp_number, message);
+
+    setHandoffRef(orderRef);
+    setHandoffMessage(message);
+    setHandoffUrl(url);
+    setCopied(false);
+    onOrderCreated(orderRef);
+
+    if (typeof window !== 'undefined') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+    showToast(`Order ${orderRef} ready on WhatsApp!`, 'success');
+  }
+
+  async function handleCopyMessage() {
+    if (!handoffMessage) return;
+    try {
+      await navigator.clipboard.writeText(handoffMessage);
+      setCopied(true);
+      showToast('Order message copied to clipboard.', 'success');
+    } catch {
+      showToast(
+        'Could not copy automatically — tap Open WhatsApp Again.',
+        'warning'
+      );
+    }
+  }
+
+  function handleClearAndDone() {
+    setHandoffRef(null);
+    setHandoffUrl(null);
+    setHandoffMessage(null);
+    setCopied(false);
+    onClearCart();
+    onClose();
+  }
 
   const footer =
     items.length > 0 ? (
-      <div className="space-y-3">
-        <div className="space-y-1.5 rounded-2xl border border-border-warm bg-cream-card p-3.5 text-sm">
-          <div className="flex items-center justify-between text-ink-muted">
-            <span>Subtotal</span>
-            <span data-testid="cart-subtotal" className="tabular-price font-bold text-ink">
+      handoffUrl && handoffRef ? (
+        <div className="space-y-2.5">
+          <div className="rounded-2xl border border-leaf/30 bg-status-open-bg p-3 text-center">
+            <p className="inline-flex items-center justify-center gap-1.5 text-sm font-extrabold text-forest">
+              <CheckCircle2 className="h-4 w-4 text-leaf" aria-hidden="true" />
+              Order Ready on WhatsApp!
+            </p>
+            <p className="mt-0.5 text-[11px] text-ink-muted">
+              Ref <strong className="font-mono text-forest">{handoffRef}</strong>{' '}
+              — tap Send in WhatsApp &amp; share your live location pin.
+            </p>
+          </div>
+
+          <a
+            href={handoffUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="whatsapp-fallback-link"
+            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-leaf px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-forest"
+          >
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            <span>Open WhatsApp Again</span>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleCopyMessage}
+              className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border-strong bg-cream-card px-3 text-xs font-bold text-forest hover:bg-parchment-warm"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-leaf" aria-hidden="true" />
+                  <span>Copied!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Copy Message</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleClearAndDone}
+              className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-chilli/30 bg-status-closed-bg px-3 text-xs font-bold text-status-closed-fg hover:bg-chilli/15"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Clear Bag &amp; Done</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setHandoffUrl(null);
+              setHandoffRef(null);
+            }}
+            className="w-full cursor-pointer py-0.5 text-center text-[11px] font-semibold text-ink-subtle hover:text-forest"
+          >
+            Back to bag
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {/* Pure Items Total Summary */}
+          <div className="space-y-1.5 rounded-2xl border border-border-warm bg-cream-card p-3.5 text-sm">
+            <div className="flex items-center justify-between text-base">
+              <span className="font-extrabold text-forest">Items Total</span>
+              <span
+                data-testid="cart-total"
+                className="tabular-price text-lg font-extrabold text-forest"
+              >
+                {formatINR(pricing.total)}
+              </span>
+            </div>
+            {/* Keep subtotal hook synced to pure total */}
+            <span data-testid="cart-subtotal" className="sr-only">
               {formatINR(pricing.subtotal)}
             </span>
-          </div>
-          <div className="flex items-center justify-between text-ink-muted">
-            <span>Delivery Fee</span>
-            <span
-              className={cn(
-                'tabular-price font-bold',
-                pricing.deliveryFee === 0 ? 'text-leaf' : 'text-ink'
-              )}
-            >
-              {pricing.deliveryFee === 0 ? 'FREE' : formatINR(pricing.deliveryFee)}
-            </span>
-          </div>
-          <div className="flex items-center justify-between border-t border-border-warm pt-2 text-base">
-            <span className="font-extrabold text-forest">Total Payable</span>
-            <span
-              data-testid="cart-total"
-              className="tabular-price text-lg font-extrabold text-forest"
-            >
-              {formatINR(pricing.total)}
-            </span>
-          </div>
-        </div>
 
-        {!canOrder && kitchenStatus && (
-          <div className="rounded-xl border border-chilli/30 bg-status-closed-bg px-3.5 py-2.5 text-xs font-semibold text-status-closed-fg">
-            {kitchenStatus.label}: {kitchenStatus.sublabel}
-          </div>
-        )}
+            <div className="flex items-start justify-between gap-2 border-t border-border-warm pt-2 text-xs">
+              <span className="text-ink-muted">Delivery</span>
+              <span
+                className={cn(
+                  'text-right font-bold',
+                  pricing.isFreeDeliveryUnlocked ? 'text-leaf' : 'text-ink-muted'
+                )}
+              >
+                {pricing.isFreeDeliveryUnlocked
+                  ? `Free (₹${pricing.freeDeliveryThreshold}+ order)`
+                  : 'Confirmed on WhatsApp'}
+              </span>
+            </div>
 
-        <button
-          type="button"
-          onClick={onProceedToCheckout}
-          disabled={!canOrder}
-          data-testid="proceed-checkout-btn"
-          className={cn(
-            'flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-extrabold shadow-sm transition-all sm:text-base',
-            canOrder
-              ? 'cursor-pointer bg-magenta text-white hover:bg-magenta-hover'
-              : 'cursor-not-allowed bg-border-warm text-ink-subtle'
+            {!pricing.isFreeDeliveryUnlocked && (
+              <p
+                data-testid="delivery-policy-note"
+                className="text-[11px] leading-snug text-ink-subtle"
+              >
+                {policyNote}
+              </p>
+            )}
+          </div>
+
+          {!canOrder && kitchenStatus && (
+            <div className="rounded-xl border border-chilli/30 bg-status-closed-bg px-3.5 py-2.5 text-xs font-semibold text-status-closed-fg">
+              {kitchenStatus.label}: {kitchenStatus.sublabel}
+            </div>
           )}
-        >
-          <span>
-            {!canOrder
-              ? 'Ordering Currently Paused'
-              : isPreorder
-                ? 'Proceed to Pre-Order'
-                : 'Proceed to Checkout'}
-          </span>
-          {canOrder && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
-        </button>
-      </div>
+
+          <button
+            type="button"
+            onClick={handlePlaceOrder}
+            disabled={!canOrder}
+            data-testid="whatsapp-order-submit"
+            className={cn(
+              'flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-extrabold shadow-sm transition-all sm:text-base',
+              canOrder
+                ? 'cursor-pointer bg-magenta text-white shadow-[0_10px_24px_-8px_rgba(222,31,123,0.5)] hover:bg-magenta-hover'
+                : 'cursor-not-allowed bg-border-warm text-ink-subtle'
+            )}
+          >
+            {canOrder && <MessageCircle className="h-5 w-5" aria-hidden="true" />}
+            <span>
+              {!canOrder
+                ? 'Ordering Currently Paused'
+                : isPreorder
+                  ? `Pre-Order on WhatsApp • ${formatINR(pricing.total)}`
+                  : `Place Order on WhatsApp • ${formatINR(pricing.total)}`}
+            </span>
+          </button>
+
+          <p className="text-center text-[11px] text-ink-subtle">
+            Opens WhatsApp directly to +{settings.whatsapp_number} — share your
+            location pin in chat if needed.
+          </p>
+        </div>
+      )
     ) : undefined;
 
   return (
@@ -137,7 +378,10 @@ export function CartDrawer({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <div className="space-y-1">
                   <p className="font-bold">Menu updated — bag adjusted</p>
                   <ul className="list-disc space-y-0.5 pl-4">
@@ -161,7 +405,7 @@ export function CartDrawer({
           </div>
         )}
 
-        {/* Free Delivery Progress Bar */}
+        {/* Free Delivery Eligibility Bar */}
         {items.length > 0 && (
           <div
             data-testid="free-delivery-bar"
@@ -181,9 +425,15 @@ export function CartDrawer({
                 )}
               >
                 {pricing.isFreeDeliveryUnlocked ? (
-                  <CheckCircle2 className="h-4 w-4 text-leaf" aria-hidden="true" />
+                  <CheckCircle2
+                    className="h-4 w-4 text-leaf"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <Truck className="h-4 w-4 text-magenta-deep" aria-hidden="true" />
+                  <Truck
+                    className="h-4 w-4 text-magenta-deep"
+                    aria-hidden="true"
+                  />
                 )}
                 <span>{pricing.progressLabel}</span>
               </span>
@@ -214,8 +464,8 @@ export function CartDrawer({
             </span>
             <h3 className="text-lg font-bold text-forest">Your bag is empty</h3>
             <p className="mt-1 max-w-xs text-sm text-ink-muted">
-              Explore homemade thalis, aromatic pulaos, hot rolls, and Sunday Special
-              biryanis.
+              Explore homemade thalis, aromatic pulaos, hot rolls, and Sunday
+              Special biryanis.
             </p>
             <button
               type="button"
@@ -313,6 +563,82 @@ export function CartDrawer({
                 );
               })}
             </ul>
+
+            {/* Collapsed Optional Locality / Landmark / Cooking Note Accordion */}
+            <div className="rounded-2xl border border-dashed border-border-strong bg-parchment-warm/50">
+              <button
+                type="button"
+                onClick={() => setDetailsOpen((prev) => !prev)}
+                data-testid="toggle-order-note"
+                aria-expanded={detailsOpen}
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-bold text-forest"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-magenta-deep" aria-hidden="true" />
+                  <span>
+                    Add locality, landmark or cooking note{' '}
+                    <span className="font-normal text-ink-subtle">(optional)</span>
+                  </span>
+                </span>
+                {detailsOpen ? (
+                  <ChevronUp className="h-4 w-4 shrink-0 text-ink-subtle" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 shrink-0 text-ink-subtle" />
+                )}
+              </button>
+
+              {detailsOpen && (
+                <div className="space-y-3 border-t border-border-warm/70 px-3.5 pt-3 pb-3.5">
+                  {settings.delivery_zones.length > 0 && (
+                    <div>
+                      <label
+                        htmlFor="cart-locality"
+                        className="mb-1 block text-[11px] font-bold text-forest"
+                      >
+                        Locality ({settings.delivery_area_label})
+                      </label>
+                      <select
+                        id="cart-locality"
+                        value={locality}
+                        onChange={(e) => {
+                          setLocalityDraft(e.target.value);
+                          persistOptionalDetails(e.target.value, note);
+                        }}
+                        className="min-h-[40px] w-full rounded-xl border border-border-warm bg-cream-card px-3 text-xs font-medium text-ink focus:border-forest focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20"
+                      >
+                        <option value="">Share live location on WhatsApp</option>
+                        {settings.delivery_zones.map((zone) => (
+                          <option key={zone} value={zone}>
+                            {zone}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="cart-order-note"
+                      className="mb-1 block text-[11px] font-bold text-forest"
+                    >
+                      Landmark or Cooking Note
+                    </label>
+                    <input
+                      id="cart-order-note"
+                      type="text"
+                      maxLength={200}
+                      value={note}
+                      onChange={(e) => {
+                        setNoteDraft(e.target.value);
+                        persistOptionalDetails(locality, e.target.value);
+                      }}
+                      placeholder="e.g. Near Pulibor Tiniali, less spicy"
+                      className="min-h-[40px] w-full rounded-xl border border-border-warm bg-cream-card px-3 text-xs text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/20"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </>
         )}
       </div>

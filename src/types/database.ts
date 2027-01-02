@@ -48,6 +48,7 @@ export interface StoreSettings {
   close_hour_ist: number;
   free_delivery_threshold: number;
   delivery_fee_below_threshold: number;
+  delivery_policy_note: string | null;
   delivery_area_label: string;
   delivery_zones: string[];
   force_closed: boolean;
@@ -75,15 +76,9 @@ export interface CartItem {
   imageUrl: string | null;
 }
 
-export type PaymentMethod = 'COD' | 'UPI';
-
-export interface CheckoutFormValues {
-  customerName: string;
-  phone: string;
-  deliveryZone: string;
-  landmark: string;
-  paymentMethod: PaymentMethod;
-  cookingInstructions: string;
+export interface OptionalOrderDetails {
+  locality?: string;
+  note?: string;
 }
 
 export interface StorefrontData {
@@ -93,11 +88,7 @@ export interface StorefrontData {
   isMockMode: boolean;
 }
 
-export type FreeDeliveryState =
-  | 'EMPTY'
-  | 'BELOW_THRESHOLD'
-  | 'UNLOCKED'
-  | 'DELIVERY_ALWAYS_FREE';
+export type FreeDeliveryState = 'EMPTY' | 'BELOW_THRESHOLD' | 'ELIGIBLE';
 
 export interface PricingSummary {
   itemCount: number;
@@ -105,11 +96,11 @@ export interface PricingSummary {
   subtotal: number;
   freeDeliveryThreshold: number;
   freeDeliveryInclusive: boolean;
-  deliveryFee: number;
   isFreeDeliveryUnlocked: boolean;
   amountRemainingForFreeDelivery: number;
   progressPercent: number;
   freeDeliveryState: FreeDeliveryState;
   progressLabel: string;
+  /** Always equals subtotal (pure Items Total — no hardcoded delivery fee). */
   total: number;
 }

@@ -41,6 +41,13 @@ const storeSettingsPatchSchema = z
       .min(0, 'Delivery fee cannot be negative.')
       .max(10000)
       .optional(),
+    delivery_policy_note: z
+      .string()
+      .trim()
+      .max(160, 'Delivery policy note must be 160 characters or fewer.')
+      .nullable()
+      .transform((val) => (val && val.length > 0 ? val : null))
+      .optional(),
     delivery_area_label: z
       .string()
       .trim()
@@ -136,9 +143,17 @@ export async function updateStoreSettingsAction(
       .single();
 
     if (error || !data) {
+      const msg = error?.message ?? 'Failed to update store settings.';
+      if (msg.includes('delivery_policy_note')) {
+        return {
+          ok: false,
+          error:
+            'Run supabase/migrations/0004_delivery_policy_note.sql in Supabase SQL Editor first, then save again.',
+        };
+      }
       return {
         ok: false,
-        error: error?.message ?? 'Failed to update store settings.',
+        error: msg,
       };
     }
 

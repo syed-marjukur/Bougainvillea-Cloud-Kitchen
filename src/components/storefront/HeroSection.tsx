@@ -204,56 +204,56 @@ export function HeroSection({ settings, kitchenStatus }: HeroSectionProps) {
           {/* 3D / 2D Culinary Stage Column */}
           <div className="order-1 lg:order-2 lg:col-span-6">
             <div className="relative mx-auto w-full max-w-[440px] lg:max-w-[540px]">
-              <HeroVisualStage className="h-[250px] w-full sm:h-[310px] lg:h-[400px]" />
+              <HeroVisualStage className="h-[190px] w-full sm:h-[290px] lg:h-[400px]" />
             </div>
           </div>
         </div>
 
-        {/* Flyer-inspired 3-Pill Info Strip */}
-        <div className="mt-7 grid grid-cols-1 gap-3 sm:mt-9 sm:grid-cols-3 sm:gap-4">
+        {/* Flyer-inspired 3-Pill Info Strip (compact 2+1 on mobile, 3-col on desktop) */}
+        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-9 sm:grid-cols-3 sm:gap-4">
           {/* Yellow Phone Pill */}
           <a
             href={`tel:+${phoneDigits}`}
-            className="group flex min-h-[58px] items-center justify-center gap-3 rounded-full border border-saffron-deep/50 bg-saffron px-5 py-2.5 text-forest shadow-sm transition-transform hover:-translate-y-0.5"
+            className="group flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-saffron-deep/50 bg-saffron px-3 py-2 text-forest shadow-sm transition-transform hover:-translate-y-0.5 sm:min-h-[58px] sm:gap-3 sm:px-5 sm:py-2.5"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest text-saffron transition-transform group-hover:scale-105">
-              <Phone className="h-4 w-4" aria-hidden="true" />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest text-saffron transition-transform group-hover:scale-105 sm:h-9 sm:w-9">
+              <Phone className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             </span>
-            <div className="text-left leading-tight">
-              <p className="text-[11px] font-bold tracking-wider uppercase opacity-80">
-                Contact Us
+            <div className="min-w-0 text-left leading-tight">
+              <p className="text-[10px] font-bold tracking-wider uppercase opacity-80 sm:text-[11px]">
+                Contact
               </p>
-              <p className="tabular-price text-base font-extrabold text-ink sm:text-lg">
+              <p className="tabular-price truncate text-xs font-extrabold text-ink sm:text-lg">
                 {displayPhone}
               </p>
             </div>
           </a>
 
           {/* Blush Hours Pill */}
-          <div className="flex min-h-[58px] items-center justify-center gap-3 rounded-full border border-blush-deep/60 bg-blush px-5 py-2.5 text-forest shadow-sm">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest text-blush">
-              <Clock className="h-4 w-4" aria-hidden="true" />
+          <div className="flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-blush-deep/60 bg-blush px-3 py-2 text-forest shadow-sm sm:min-h-[58px] sm:gap-3 sm:px-5 sm:py-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest text-blush sm:h-9 sm:w-9">
+              <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             </span>
-            <div className="text-left leading-tight">
-              <p className="text-[11px] font-bold tracking-wider uppercase opacity-80">
+            <div className="min-w-0 text-left leading-tight">
+              <p className="text-[10px] font-bold tracking-wider uppercase opacity-80 sm:text-[11px]">
                 Order Time
               </p>
-              <p className="text-base font-extrabold text-forest sm:text-lg">
+              <p className="truncate text-xs font-extrabold text-forest sm:text-lg">
                 {hoursLabel}
               </p>
             </div>
           </div>
 
           {/* Yellow Delivery Corridor Pill */}
-          <div className="flex min-h-[58px] items-center justify-center gap-3 rounded-full border border-saffron-deep/50 bg-saffron px-5 py-2.5 text-forest shadow-sm">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chilli text-white">
-              <MapPin className="h-4 w-4" aria-hidden="true" />
+          <div className="col-span-2 flex min-h-[48px] items-center justify-center gap-2.5 rounded-full border border-saffron-deep/50 bg-saffron px-4 py-2 text-forest shadow-sm sm:col-span-1 sm:min-h-[58px] sm:gap-3 sm:px-5 sm:py-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-chilli text-white sm:h-9 sm:w-9">
+              <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             </span>
             <div className="text-left leading-tight">
-              <p className="text-[11px] font-bold tracking-wider uppercase opacity-80">
+              <p className="text-[10px] font-bold tracking-wider uppercase opacity-80 sm:text-[11px]">
                 Delivery Area
               </p>
-              <p className="text-sm font-extrabold text-ink sm:text-[15px]">
+              <p className="text-xs font-extrabold text-ink sm:text-[15px]">
                 {settings.delivery_area_label}
               </p>
             </div>
@@ -261,13 +261,13 @@ export function HeroSection({ settings, kitchenStatus }: HeroSectionProps) {
         </div>
 
         {/* Vivid Magenta Scooter Ribbon */}
-        <div className="mt-4 flex justify-center">
-          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2.5 rounded-full bg-magenta px-5 py-2.5 text-center text-white shadow-[0_10px_24px_-8px_rgba(222,31,123,0.48)] sm:px-7">
-            <DeliveryScooterSVG className="h-6 w-8 shrink-0 text-white" />
-            <span className="text-sm font-bold tracking-wide sm:text-base">
-              {settings.delivery_fee_below_threshold === 0
-                ? 'Free delivery on all orders today!'
-                : `Free delivery above ${formatINR(settings.free_delivery_threshold)}`}
+        <div className="mt-3 flex justify-center sm:mt-4">
+          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2.5 rounded-full bg-magenta px-5 py-2 text-center text-white shadow-[0_10px_24px_-8px_rgba(222,31,123,0.48)] sm:px-7 sm:py-2.5">
+            <DeliveryScooterSVG className="h-5 w-7 shrink-0 text-white sm:h-6 sm:w-8" />
+            <span className="text-xs font-bold tracking-wide sm:text-base">
+              {settings.free_delivery_threshold > 0
+                ? `Free delivery above ${formatINR(settings.free_delivery_threshold)}`
+                : 'Delivery confirmed directly on WhatsApp'}
             </span>
             <Sparkles className="h-4 w-4 shrink-0 text-saffron" aria-hidden="true" />
           </div>

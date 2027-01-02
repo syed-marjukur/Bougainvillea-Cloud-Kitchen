@@ -1,66 +1,13 @@
-import { z } from 'zod';
-import {
-  formatISTTimestamp,
-  getISTParts,
-  type KitchenStatus,
-} from '@/lib/time-ist';
+import { DEFAULT_DELIVERY_POLICY_NOTE } from '@/lib/constants';
+import { formatISTTimestamp, getISTParts, type KitchenStatus } from '@/lib/time-ist';
 import type {
   CartItem,
-  CheckoutFormValues,
+  OptionalOrderDetails,
   PricingSummary,
   StoreSettings,
 } from '@/types/database';
 
 const SAFE_REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-/**
- * Strips spaces, dashes, brackets, leading +91 / 91 (12-digit), or leading 0 (11-digit).
- */
-export function normalizeIndianPhone(raw: string): string {
-  let digits = raw.replace(/\D/g, '');
-  if (digits.length === 12 && digits.startsWith('91')) {
-    digits = digits.slice(2);
-  } else if (digits.length === 11 && digits.startsWith('0')) {
-    digits = digits.slice(1);
-  }
-  return digits;
-}
-
-export const checkoutFormSchema = z.object({
-  customerName: z
-    .string()
-    .trim()
-    .min(2, 'Please enter your name (at least 2 characters).')
-    .max(60, 'Name must be 60 characters or fewer.'),
-  phone: z
-    .string()
-    .trim()
-    .transform(normalizeIndianPhone)
-    .refine(
-      (val) => /^[6-9]\d{9}$/.test(val),
-      'Enter a valid 10-digit Indian mobile number.'
-    ),
-  deliveryZone: z
-    .string()
-    .trim()
-    .min(1, 'Please select your delivery locality.'),
-  landmark: z
-    .string()
-    .trim()
-    .min(3, 'Please add a house/shop name or nearby landmark.'),
-  paymentMethod: z.enum(['COD', 'UPI'], {
-    message: 'Please choose Cash on Delivery or UPI on Delivery.',
-  }),
-  cookingInstructions: z
-    .string()
-    .trim()
-    .max(200, 'Instructions must be 200 characters or fewer.')
-    .optional()
-    .default(''),
-});
-
-export type CheckoutSchemaInput = z.input<typeof checkoutFormSchema>;
-export type CheckoutSchemaOutput = z.output<typeof checkoutFormSchema>;
 
 /**
  * Generates a short readable order reference using IST month/day:
@@ -95,7 +42,7 @@ export function generateOrderRef(now: Date = new Date()): string {
 
 export interface FormatWhatsAppMessageInput {
   orderRef: string;
-  values: CheckoutFormValues;
+  details?: OptionalOrderDetails;
   items: CartItem[];
   pricing: PricingSummary;
   settings: StoreSettings;
@@ -104,12 +51,13 @@ export interface FormatWhatsAppMessageInput {
 }
 
 /**
- * Builds a crisp, ASCII/standard-Unicode WhatsApp order message compatible
- * with WhatsApp mobile & desktop without broken astral emojis.
+ * Builds a clean, direct WhatsApp order message compatible across
+ * Android, iOS, and WhatsApp Web — pure Items Total with zero forced fee
+ * and zero payment-mode lines.
  */
 export function formatWhatsAppMessage({
   orderRef,
-  values,
+  details,
   items,
   pricing,
   settings,
@@ -133,45 +81,46 @@ export function formatWhatsAppMessage({
     return `${idx + 1}. ${item.name} - ${item.variantLabel}${portionText} | ${item.quantity} x ₹${Math.round(item.unitPrice)} = ₹${lineTotal}`;
   });
 
-  const deliveryLine =
-    pricing.deliveryFee === 0
-      ? `Delivery: FREE DELIVERY UNLOCKED`
-      : `Delivery Fee: ₹${pricing.deliveryFee} (Free on ₹${pricing.freeDeliveryThreshold}${pricing.freeDeliveryInclusive ? '+' : '+1'})`;
+  const thresholdLabel = `₹${pricing.freeDeliveryThreshold}${pricing.freeDeliveryInclusive ? '+' : '+1'}`;
+  const policyNote =
+    settings.delivery_policy_note?.trim() || DEFAULT_DELIVERY_POLICY_NOTE;
 
-  const paymentLabel =
-    values.paymentMethod === 'UPI' ? 'UPI on Delivery' : 'Cash on Delivery (COD)';
+  const deliveryLine = pricing.isFreeDeliveryUnlocked
+    ? `Delivery: FREE DELIVERY ELIGIBLE (${thresholdLabel} order)`
+    : `Delivery: ${policyNote} (Free delivery on ${thresholdLabel})`;
 
-  const pricingLines = [
-    `Subtotal: ₹${pricing.subtotal}`,
-    deliveryLine,
-    `*TOTAL PAYABLE: ₹${pricing.total}*`,
-    `Payment Mode: ${paymentLabel}`,
-  ];
+  const locality = details?.locality?.trim();
+  const note = details?.note?.trim();
 
-  const customerLines = [
-    `Name: ${values.customerName.trim()}`,
-    `Phone: ${normalizeIndianPhone(values.phone)}`,
-    `Locality: ${values.deliveryZone.trim()}`,
-    `Landmark: ${values.landmark.trim()}`,
-  ];
-
-  const note = values.cookingInstructions?.trim();
-  if (note) {
-    customerLines.push(`Cooking Instructions: ${note}`);
+  const locationLines: string[] = [];
+  if (locality) {
+    locationLines.push(`Locality: ${locality}`);
   }
+  if (note) {
+    locationLines.push(`Landmark / Note: ${note}`);
+  }
+  if (locationLines.length === 0) {
+    locationLines.push(
+      'Location: (Sharing my WhatsApp live location / landmark in chat)'
+    );
+  }
+
+  const closingLine = pricing.isFreeDeliveryUnlocked
+    ? '_(Please confirm availability & ETA.)_'
+    : '_(Please confirm availability, delivery charge if any & ETA.)_';
 
   return [
     headerLines.join('\n'),
     '',
-    `*ORDER ITEMS (${pricing.itemCount}):*`,
+    `*ITEMS (${pricing.itemCount}):*`,
     itemLines.join('\n'),
     '',
-    ...pricingLines,
+    `*Items Total: ₹${pricing.total}*`,
+    deliveryLine,
     '',
-    `*DELIVERY DETAILS:*`,
-    customerLines.join('\n'),
+    ...locationLines,
     '',
-    `_(Sent via ${brand} web menu. Please confirm preparation time.)_`,
+    closingLine,
   ].join('\n');
 }
 

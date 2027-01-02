@@ -12,15 +12,11 @@ export function makeCartKey(itemId: string, variantLabel: string): CartItemKey {
 
 export function calculatePricing(
   items: CartItem[],
-  settings: Pick<
-    StoreSettings,
-    'free_delivery_threshold' | 'delivery_fee_below_threshold'
-  >,
+  settings: Pick<StoreSettings, 'free_delivery_threshold'>,
   options?: { freeDeliveryInclusive?: boolean }
 ): PricingSummary {
   const inclusive = options?.freeDeliveryInclusive ?? FREE_DELIVERY_INCLUSIVE;
   const threshold = Math.max(0, Math.round(settings.free_delivery_threshold));
-  const baseFee = Math.max(0, Math.round(settings.delivery_fee_below_threshold));
 
   const lineCount = items.length;
   const itemCount = items.reduce((sum, line) => sum + line.quantity, 0);
@@ -36,33 +32,15 @@ export function calculatePricing(
       subtotal: 0,
       freeDeliveryThreshold: threshold,
       freeDeliveryInclusive: inclusive,
-      deliveryFee: 0,
       isFreeDeliveryUnlocked: false,
       amountRemainingForFreeDelivery: threshold,
       progressPercent: 0,
-      freeDeliveryState: baseFee === 0 ? 'DELIVERY_ALWAYS_FREE' : 'EMPTY',
+      freeDeliveryState: 'EMPTY',
       progressLabel:
-        baseFee === 0
-          ? 'Free delivery on all orders'
+        threshold === 0
+          ? 'Free delivery on eligible orders'
           : `Free delivery on orders ${inclusive ? 'of' : 'above'} ₹${threshold}${inclusive ? '+' : ''}`,
       total: 0,
-    };
-  }
-
-  if (baseFee === 0) {
-    return {
-      itemCount,
-      lineCount,
-      subtotal,
-      freeDeliveryThreshold: threshold,
-      freeDeliveryInclusive: inclusive,
-      deliveryFee: 0,
-      isFreeDeliveryUnlocked: true,
-      amountRemainingForFreeDelivery: 0,
-      progressPercent: 100,
-      freeDeliveryState: 'DELIVERY_ALWAYS_FREE',
-      progressLabel: 'Free Delivery Unlocked!',
-      total: subtotal,
     };
   }
 
@@ -75,7 +53,6 @@ export function calculatePricing(
         99,
         Math.max(0, Math.floor((subtotal / Math.max(1, targetForFree)) * 100))
       );
-  const deliveryFee = unlocked ? 0 : baseFee;
 
   return {
     itemCount,
@@ -83,14 +60,13 @@ export function calculatePricing(
     subtotal,
     freeDeliveryThreshold: threshold,
     freeDeliveryInclusive: inclusive,
-    deliveryFee,
     isFreeDeliveryUnlocked: unlocked,
     amountRemainingForFreeDelivery: remaining,
     progressPercent,
-    freeDeliveryState: unlocked ? 'UNLOCKED' : 'BELOW_THRESHOLD',
+    freeDeliveryState: unlocked ? 'ELIGIBLE' : 'BELOW_THRESHOLD',
     progressLabel: unlocked
-      ? 'Free Delivery Unlocked!'
-      : `Add ₹${remaining} more for Free Delivery`,
-    total: subtotal + deliveryFee,
+      ? 'Free Delivery Eligible!'
+      : `Add ₹${remaining} more for free delivery`,
+    total: subtotal,
   };
 }

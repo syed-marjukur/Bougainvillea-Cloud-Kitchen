@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { unstable_cache } from 'next/cache';
 import { cookies } from 'next/headers';
-import { CACHE_TAGS } from '@/lib/constants';
+import { CACHE_TAGS, DEFAULT_DELIVERY_POLICY_NOTE } from '@/lib/constants';
 import {
   DEFAULT_DISH_IMAGES,
   SEED_CATEGORIES,
@@ -215,6 +215,11 @@ function normalizeSettings(raw: Record<string, unknown> | null): StoreSettings {
       typeof raw.delivery_fee_below_threshold === 'number'
         ? raw.delivery_fee_below_threshold
         : SEED_STORE_SETTINGS.delivery_fee_below_threshold,
+    delivery_policy_note:
+      typeof raw.delivery_policy_note === 'string' &&
+      raw.delivery_policy_note.trim().length > 0
+        ? raw.delivery_policy_note.trim()
+        : DEFAULT_DELIVERY_POLICY_NOTE,
     delivery_area_label:
       typeof raw.delivery_area_label === 'string'
         ? raw.delivery_area_label

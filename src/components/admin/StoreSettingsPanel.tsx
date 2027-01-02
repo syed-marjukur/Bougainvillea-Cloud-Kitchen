@@ -5,6 +5,7 @@ import { Check, Loader2, MapPin, Plus, X } from 'lucide-react';
 import type { StoreSettings } from '@/types/database';
 import { updateStoreSettingsAction } from '@/lib/actions/settings';
 import { useToast } from '@/components/ui/ToastProvider';
+import { DEFAULT_DELIVERY_POLICY_NOTE } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 interface StoreSettingsPanelProps {
@@ -12,6 +13,12 @@ interface StoreSettingsPanelProps {
   isMockMode: boolean;
   onSettingsUpdated: (nextSettings: StoreSettings) => void;
 }
+
+const DELIVERY_NOTE_PRESETS = [
+  'Delivery charge (if any) confirmed by kitchen on WhatsApp',
+  'Nominal delivery fee based on distance from kitchen',
+  'Free delivery across Jorhat Bypass to Dergaon',
+] as const;
 
 const CLOSED_NOTICE_PRESETS = [
   'Closed for Rongali Bihu',
@@ -40,8 +47,8 @@ export function StoreSettingsPanel({
   const [freeDeliveryThreshold, setFreeDeliveryThreshold] = useState(
     String(settings.free_delivery_threshold)
   );
-  const [deliveryFee, setDeliveryFee] = useState(
-    String(settings.delivery_fee_below_threshold)
+  const [deliveryPolicyNote, setDeliveryPolicyNote] = useState(
+    settings.delivery_policy_note ?? DEFAULT_DELIVERY_POLICY_NOTE
   );
   const [deliveryAreaLabel, setDeliveryAreaLabel] = useState(
     settings.delivery_area_label
@@ -66,7 +73,9 @@ export function StoreSettingsPanel({
     setOpenHour(String(settings.open_hour_ist));
     setCloseHour(String(settings.close_hour_ist));
     setFreeDeliveryThreshold(String(settings.free_delivery_threshold));
-    setDeliveryFee(String(settings.delivery_fee_below_threshold));
+    setDeliveryPolicyNote(
+      settings.delivery_policy_note ?? DEFAULT_DELIVERY_POLICY_NOTE
+    );
     setDeliveryAreaLabel(settings.delivery_area_label);
     setClosedNotice(settings.closed_notice ?? '');
     setAllowPreorder(settings.allow_after_hours_preorder);
@@ -111,7 +120,6 @@ export function StoreSettingsPanel({
     const openNum = Number(openHour);
     const closeNum = Number(closeHour);
     const thresholdNum = Number(freeDeliveryThreshold);
-    const feeNum = Number(deliveryFee);
 
     if (previewWa.length < 10 || previewWa.length > 15) {
       setError('Enter a valid WhatsApp number (10–15 digits, e.g. 916000828789).');
@@ -133,10 +141,6 @@ export function StoreSettingsPanel({
       setError('Free Delivery Threshold must be a whole rupee amount between ₹0 and ₹10,000.');
       return;
     }
-    if (!Number.isInteger(feeNum) || feeNum < 0 || feeNum > 500) {
-      setError('Delivery fee must be a whole rupee amount between ₹0 and ₹500.');
-      return;
-    }
     if (deliveryAreaLabel.trim().length < 3) {
       setError('Please enter a delivery area label.');
       return;
@@ -153,7 +157,10 @@ export function StoreSettingsPanel({
         open_hour_ist: openNum,
         close_hour_ist: closeNum,
         free_delivery_threshold: thresholdNum,
-        delivery_fee_below_threshold: feeNum,
+        delivery_fee_below_threshold: 0,
+        delivery_policy_note: deliveryPolicyNote.trim()
+          ? deliveryPolicyNote.trim()
+          : null,
         delivery_area_label: deliveryAreaLabel.trim(),
         closed_notice: closedNotice.trim() ? closedNotice.trim() : null,
         allow_after_hours_preorder: allowPreorder,
@@ -330,11 +337,11 @@ export function StoreSettingsPanel({
         </div>
       </section>
 
-      {/* Delivery Fee & Area */}
+      {/* Delivery Policy & Area */}
       <section className="space-y-3.5 rounded-2xl border border-[#E5DAC2] bg-[#FFFDF7] p-4 shadow-[0_4px_14px_rgba(10,59,44,0.05)]">
-        <h2 className="text-sm font-bold text-[#0A3B2C]">Delivery Rules</h2>
+        <h2 className="text-sm font-bold text-[#0A3B2C]">Delivery Policy</h2>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label htmlFor="setting-threshold" className="text-xs font-semibold text-[#1E2622]">
               Free Delivery Above (₹)
@@ -353,37 +360,58 @@ export function StoreSettingsPanel({
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="setting-fee" className="text-xs font-semibold text-[#1E2622]">
-              Fee Below Threshold (₹)
+            <label htmlFor="setting-area" className="text-xs font-semibold text-[#1E2622]">
+              Delivery Area Label
             </label>
             <input
-              id="setting-fee"
+              id="setting-area"
               type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              value={deliveryFee}
-              onChange={(e) =>
-                setDeliveryFee(e.target.value.replace(/\D/g, '').slice(0, 3))
-              }
-              className="tabular-nums min-h-[44px] w-full rounded-xl border border-[#E5DAC2] bg-white px-3 text-sm font-bold text-[#1E2622] focus:border-[#0A3B2C] focus:outline-none focus:ring-2 focus:ring-[#0A3B2C]/20"
+              maxLength={80}
+              value={deliveryAreaLabel}
+              onChange={(e) => setDeliveryAreaLabel(e.target.value)}
+              placeholder="Jorhat Bypass to Dergaon"
+              className="min-h-[44px] w-full rounded-xl border border-[#E5DAC2] bg-white px-3 text-sm text-[#1E2622] focus:border-[#0A3B2C] focus:outline-none focus:ring-2 focus:ring-[#0A3B2C]/20"
             />
-            <p className="text-[11px] text-[#4A554E]">Set to 0 for always-free delivery</p>
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label htmlFor="setting-area" className="text-xs font-semibold text-[#1E2622]">
-            Delivery Area Label
+        <div className="space-y-2">
+          <label
+            htmlFor="setting-delivery-policy"
+            className="text-xs font-semibold text-[#1E2622]"
+          >
+            Delivery Policy Note (orders below ₹{freeDeliveryThreshold || '350'})
           </label>
           <input
-            id="setting-area"
+            id="setting-delivery-policy"
             type="text"
-            maxLength={80}
-            value={deliveryAreaLabel}
-            onChange={(e) => setDeliveryAreaLabel(e.target.value)}
-            placeholder="Jorhat Bypass to Dergaon"
+            maxLength={160}
+            value={deliveryPolicyNote}
+            onChange={(e) => setDeliveryPolicyNote(e.target.value)}
+            placeholder={DEFAULT_DELIVERY_POLICY_NOTE}
             className="min-h-[44px] w-full rounded-xl border border-[#E5DAC2] bg-white px-3 text-sm text-[#1E2622] focus:border-[#0A3B2C] focus:outline-none focus:ring-2 focus:ring-[#0A3B2C]/20"
           />
+          <div className="flex flex-wrap gap-1.5">
+            {DELIVERY_NOTE_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setDeliveryPolicyNote(preset)}
+                className={cn(
+                  'min-h-[36px] cursor-pointer rounded-xl border px-2.5 text-[11px] font-semibold transition',
+                  deliveryPolicyNote === preset
+                    ? 'border-[#0A3B2C] bg-[#0A3B2C] text-white'
+                    : 'border-[#E5DAC2] bg-[#FBF5E6] text-[#1E2622] hover:bg-[#F3E9D2]'
+                )}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-[#4A554E]">
+            No fee is hardcoded in the cart. Any delivery charge below ₹
+            {freeDeliveryThreshold || '350'} is decided directly by you on WhatsApp.
+          </p>
         </div>
       </section>
 

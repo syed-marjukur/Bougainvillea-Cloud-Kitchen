@@ -306,7 +306,7 @@ async function run() {
       `scrollWidth=${overflowMetrics.scrollWidth}px (<=375px), screenshot=${mobileScreenshot}`
     );
 
-    // Add Kabsa Pulao (Chicken) -> Full plate (₹220)
+    // Add Kabsa Pulao (Chicken) -> Full plate (₹220) — Sub-₹350 direct WhatsApp test
     const kabsaFullVariant = mobilePage.locator(
       '[data-testid="variant-kabsa-pulao-chicken-full"]'
     );
@@ -314,57 +314,92 @@ async function run() {
     await kabsaFullVariant.click();
     await mobilePage.locator('[data-testid="add-kabsa-pulao-chicken"]').click();
 
-    // Add Chicken roll (₹80 x 2 = ₹160)
+    // Open Cart Drawer & verify pure Items Total (₹220 — ZERO hardcoded ₹30 fee)
+    await mobilePage.locator('[data-testid="open-cart-btn"]').click();
+    const totalEl = mobilePage.locator('[data-testid="cart-total"]');
+    await totalEl.waitFor({ state: 'visible', timeout: 5000 });
+    await mobilePage.waitForTimeout(350);
+
+    const subTotalText = (await totalEl.innerText()).trim();
+    const subFreeBarText = (
+      await mobilePage.locator('[data-testid="free-delivery-bar"]').innerText()
+    ).trim();
+    const policyNoteText = (
+      await mobilePage.locator('[data-testid="delivery-policy-note"]').innerText()
+    ).trim();
+
+    assert.ok(subTotalText.includes('220'), `Expected sub-350 total ₹220, got "${subTotalText}"`);
+    assert.ok(!subTotalText.includes('250'), `Hardcoded ₹30 fee leaked into total: "${subTotalText}"`);
+    assert.ok(
+      /add\s*₹?130\s*more/i.test(subFreeBarText),
+      `Expected "Add ₹130 more" in progress bar, got "${subFreeBarText}"`
+    );
+    assert.ok(
+      /whatsapp/i.test(policyNoteText),
+      `Expected delivery policy note to mention WhatsApp, got "${policyNoteText}"`
+    );
+
+    // 1-tap Place Order on WhatsApp (zero form fields!)
+    await mobilePage.locator('[data-testid="whatsapp-order-submit"]').click();
+    await mobilePage.waitForTimeout(350);
+    const subWaUrl = await mobilePage.evaluate(() => window.__capturedWaUrl);
+    assert.ok(subWaUrl && subWaUrl.startsWith('https://wa.me/916000828789?text='), `Unexpected sub-350 wa.me URL: ${subWaUrl}`);
+    const subDecoded = decodeURIComponent(subWaUrl.slice('https://wa.me/916000828789?text='.length));
+    for (const token of ['Kabsa Pulao', 'Full', '220', 'Items Total']) {
+      assert.ok(subDecoded.includes(token), `Sub-350 WA text missing "${token}":\n${subDecoded}`);
+    }
+    assert.ok(!/payment mode/i.test(subDecoded), `WA text should not contain Payment Mode:\n${subDecoded}`);
+    assert.ok(!subDecoded.includes('₹30'), `WA text should not contain ₹30 fee:\n${subDecoded}`);
+    record(
+      '4b. Sub-₹350 Direct Cart Order (No ₹30 Fee)',
+      true,
+      `total="${subTotalText}", policyNote OK, 1-tap wa.me OK (no Payment/₹30)`
+    );
+
+    // Close drawer, add Chicken roll x2 (+₹160 -> ₹380) for Free Delivery Eligible check
+    await mobilePage.keyboard.press('Escape');
+    await mobilePage.waitForTimeout(300);
+
     const addRollBtn = mobilePage.locator('[data-testid="add-chicken-roll"]');
     await addRollBtn.scrollIntoViewIfNeeded();
     await addRollBtn.click();
     await mobilePage.locator('[data-testid="inc-chicken-roll"]').click();
 
-    // Open Cart Drawer
     await mobilePage.locator('[data-testid="open-cart-btn"]').click();
-    const subtotalEl = mobilePage.locator('[data-testid="cart-subtotal"]');
-    await subtotalEl.waitFor({ state: 'visible', timeout: 5000 });
+    await totalEl.waitFor({ state: 'visible', timeout: 5000 });
     await mobilePage.waitForTimeout(450);
 
-    const subtotalText = (await subtotalEl.innerText()).trim();
+    const totalText = (await totalEl.innerText()).trim();
     const freeDeliveryText = (
       await mobilePage.locator('[data-testid="free-delivery-bar"]').innerText()
     ).trim();
-    const totalText = (
-      await mobilePage.locator('[data-testid="cart-total"]').innerText()
-    ).trim();
 
-    assert.ok(subtotalText.includes('380'), `Expected subtotal to contain 380, got "${subtotalText}"`);
-    assert.ok(
-      /free delivery unlocked/i.test(freeDeliveryText),
-      `Expected free delivery bar to contain "Free Delivery Unlocked", got "${freeDeliveryText}"`
-    );
     assert.ok(totalText.includes('380'), `Expected total to contain 380, got "${totalText}"`);
+    assert.ok(
+      /free delivery eligible/i.test(freeDeliveryText),
+      `Expected free delivery bar to contain "Free Delivery Eligible", got "${freeDeliveryText}"`
+    );
 
     const cartScreenshot = path.join(QA_DIR, 'cart-drawer.png');
     await mobilePage.screenshot({ path: cartScreenshot, fullPage: false });
-    record(
-      '4b. Cart Math & Free Delivery',
-      true,
-      `subtotal="${subtotalText}", total="${totalText}", freeBar="${freeDeliveryText.replace(/\s+/g, ' ')}", screenshot=${cartScreenshot}`
-    );
 
-    // Checkout flow
-    await mobilePage.locator('[data-testid="proceed-checkout-btn"]').click();
-    await mobilePage.locator('#checkout-name').waitFor({ state: 'visible', timeout: 5000 });
-    await mobilePage.fill('#checkout-name', 'Ranjit Baruah');
-    await mobilePage.fill('#checkout-phone', '9876543210');
-    await mobilePage.selectOption('#checkout-zone', 'Dergaon Chariali');
-    await mobilePage.fill('#checkout-landmark', 'Near NH-37 Bus Stand');
-    await mobilePage.getByRole('button', { name: /UPI on Delivery/i }).click();
-    await mobilePage.fill('#checkout-notes', 'Less spicy');
-    await mobilePage.waitForTimeout(300);
+    // Expand optional note/locality accordion & fill note
+    await mobilePage.locator('[data-testid="toggle-order-note"]').click();
+    await mobilePage.fill('#cart-order-note', 'Near NH-37 Bus Stand, less spicy');
+    await mobilePage.waitForTimeout(200);
 
-    const checkoutScreenshot = path.join(QA_DIR, 'checkout-modal.png');
-    await mobilePage.screenshot({ path: checkoutScreenshot, fullPage: false });
-
+    await mobilePage.evaluate(() => {
+      window.__capturedWaUrl = null;
+    });
     await mobilePage.locator('[data-testid="whatsapp-order-submit"]').click();
-    await mobilePage.waitForTimeout(400);
+    await mobilePage.locator('[data-testid="whatsapp-fallback-link"]').waitFor({
+      state: 'visible',
+      timeout: 5000,
+    });
+    await mobilePage.waitForTimeout(350);
+
+    const handoffScreenshot = path.join(QA_DIR, 'cart-handoff.png');
+    await mobilePage.screenshot({ path: handoffScreenshot, fullPage: false });
 
     const capturedUrl = await mobilePage.evaluate(() => window.__capturedWaUrl);
     assert.ok(capturedUrl, 'Expected window.open to be called with WhatsApp URL');
@@ -376,22 +411,57 @@ async function run() {
     const encodedPayload = capturedUrl.slice('https://wa.me/916000828789?text='.length);
     const decodedText = decodeURIComponent(encodedPayload);
 
-    for (const expectedToken of ['Kabsa Pulao', 'Full', 'Chicken roll', '380']) {
+    for (const expectedToken of [
+      'Kabsa Pulao',
+      'Full',
+      'Chicken roll',
+      '380',
+      'FREE DELIVERY ELIGIBLE',
+      'Near NH-37 Bus Stand',
+    ]) {
       assert.ok(
         decodedText.includes(expectedToken),
         `Decoded WhatsApp text missing "${expectedToken}":\n${decodedText}`
       );
     }
-    assert.ok(
-      /free/i.test(decodedText),
-      `Decoded WhatsApp text missing FREE (case-insensitive):\n${decodedText}`
-    );
+    assert.ok(!/payment mode/i.test(decodedText), `WA text should not contain Payment Mode:\n${decodedText}`);
+    assert.ok(!decodedText.includes('₹30'), `WA text should not contain ₹30 fee:\n${decodedText}`);
 
     record(
-      '4c. WhatsApp Checkout Payload',
+      '4c. ≥₹350 Direct WhatsApp Handoff & Note',
       true,
-      `wa.me prefix OK, contains Kabsa Pulao, Full, Chicken roll, 380, FREE; screenshot=${checkoutScreenshot}`
+      `total="${totalText}", freeBar="${freeDeliveryText.replace(/\s+/g, ' ')}", wa.me OK (no Payment/₹30), screenshots=${cartScreenshot}, ${handoffScreenshot}`
     );
+
+    // Scroll check: verify all 22 dish images load with zero broken images
+    const imgCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const imgPage = await imgCtx.newPage();
+    const img404s = [];
+    imgPage.on('response', (res) => {
+      if (res.status() >= 400 && res.url().includes('/images/')) {
+        img404s.push(`${res.status()} ${res.url()}`);
+      }
+    });
+    await imgPage.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await imgPage.evaluate(async () => {
+      for (let y = 0; y <= document.body.scrollHeight; y += 450) {
+        window.scrollTo(0, y);
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    });
+    await imgPage.waitForTimeout(500);
+    const imgReport = await imgPage.evaluate(() => {
+      const imgs = Array.from(document.querySelectorAll('img'));
+      return {
+        total: imgs.length,
+        broken: imgs.filter((i) => !i.complete || i.naturalWidth === 0).length,
+      };
+    });
+    assert.equal(imgReport.total, 22, `Expected 22 dish images, got ${imgReport.total}`);
+    assert.equal(imgReport.broken, 0, `Expected 0 broken dish images, got ${imgReport.broken}`);
+    assert.equal(img404s.length, 0, `Expected 0 image 404s, got ${img404s.join(', ')}`);
+    record('4d. All 22 Dish Images Loaded', true, `total=22, broken=0, 404s=0`);
+    await imgCtx.close();
 
     await mobileCtx.close();
 

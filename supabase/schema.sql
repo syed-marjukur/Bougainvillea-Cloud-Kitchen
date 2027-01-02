@@ -218,7 +218,8 @@ CREATE TABLE IF NOT EXISTS public.store_settings (
   open_hour_ist                integer NOT NULL DEFAULT 9,
   close_hour_ist               integer NOT NULL DEFAULT 21,
   free_delivery_threshold      integer NOT NULL DEFAULT 350,
-  delivery_fee_below_threshold integer NOT NULL DEFAULT 30,
+  delivery_fee_below_threshold integer NOT NULL DEFAULT 0,
+  delivery_policy_note         text DEFAULT 'Delivery charge (if any) confirmed by kitchen on WhatsApp',
   delivery_area_label          text NOT NULL DEFAULT 'Jorhat Bypass to Dergaon',
   delivery_zones               jsonb NOT NULL DEFAULT '["Jorhat Bypass"]'::jsonb,
   force_closed                 boolean NOT NULL DEFAULT false,
@@ -236,6 +237,9 @@ CREATE TABLE IF NOT EXISTS public.store_settings (
   ),
   CONSTRAINT store_settings_threshold_chk CHECK (free_delivery_threshold >= 0),
   CONSTRAINT store_settings_fee_chk CHECK (delivery_fee_below_threshold >= 0),
+  CONSTRAINT store_settings_delivery_note_len CHECK (
+    delivery_policy_note IS NULL OR length(delivery_policy_note) <= 160
+  ),
   CONSTRAINT store_settings_zones_chk CHECK (public.is_valid_string_array(delivery_zones)),
   CONSTRAINT store_settings_closed_notice_len CHECK (
     closed_notice IS NULL OR length(closed_notice) <= 240

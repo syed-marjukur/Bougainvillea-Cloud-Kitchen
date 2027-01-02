@@ -7,7 +7,6 @@ import {
   CategoryStickyBar,
   type DietaryFilter,
 } from '@/components/storefront/CategoryStickyBar';
-import { CheckoutModal } from '@/components/storefront/CheckoutModal';
 import { FloatingCartBar } from '@/components/storefront/FloatingCartBar';
 import { Footer } from '@/components/storefront/Footer';
 import { HeroSection } from '@/components/storefront/HeroSection';
@@ -70,7 +69,6 @@ export function StorefrontShell({ initialData }: StorefrontShellProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [dietaryFilter, setDietaryFilter] = useState<DietaryFilter>('all');
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
   useEffect(() => {
     const syncClock = () => {
@@ -196,17 +194,16 @@ export function StorefrontShell({ initialData }: StorefrontShellProps) {
     }
   }
 
-  function handleProceedToCheckout() {
+  function handleBeforeOrder(): boolean {
     const report = reconcileWithCatalog(items, categories, sundayUnlocked);
     if (report.hasVisibleChanges) {
       showToast(
-        'Please review the updated items and total before checkout.',
+        'Menu updated — please review your bag items and total before sending.',
         'warning'
       );
-      return;
+      return false;
     }
-    setIsCartOpen(false);
-    setIsCheckoutOpen(true);
+    return true;
   }
 
   function handleResetFilters() {
@@ -249,7 +246,7 @@ export function StorefrontShell({ initialData }: StorefrontShellProps) {
         <Footer settings={settings} />
 
         <FloatingCartBar
-          visible={hasHydrated && !isCartOpen && !isCheckoutOpen}
+          visible={hasHydrated && !isCartOpen}
           pricing={pricing}
           onOpenCart={() => setIsCartOpen(true)}
         />
@@ -258,6 +255,7 @@ export function StorefrontShell({ initialData }: StorefrontShellProps) {
           open={isCartOpen}
           items={cartItemsList}
           pricing={pricing}
+          settings={settings}
           kitchenStatus={kitchenStatus}
           reconciliation={lastReconciliation}
           onClose={() => setIsCartOpen(false)}
@@ -266,18 +264,8 @@ export function StorefrontShell({ initialData }: StorefrontShellProps) {
           onRemove={removeItem}
           onClearCart={clearCart}
           onDismissReconciliation={dismissReconciliation}
-          onProceedToCheckout={handleProceedToCheckout}
-        />
-
-        <CheckoutModal
-          open={isCheckoutOpen}
-          items={cartItemsList}
-          pricing={pricing}
-          settings={settings}
-          kitchenStatus={kitchenStatus}
-          onClose={() => setIsCheckoutOpen(false)}
+          onBeforeOrder={handleBeforeOrder}
           onOrderCreated={(ref) => setLastOrderRef(ref)}
-          onClearCartAfterOrder={clearCart}
         />
       </div>
     </MotionConfig>

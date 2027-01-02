@@ -15,7 +15,8 @@ export const DEFAULT_CLOSE_HOUR_IST = 21;
 
 export const DEFAULT_FREE_DELIVERY_MIN = 350;
 export const FREE_DELIVERY_INCLUSIVE = true;
-export const DEFAULT_DELIVERY_FEE = 30;
+export const DEFAULT_DELIVERY_POLICY_NOTE =
+  'Delivery charge (if any) confirmed by kitchen on WhatsApp';
 
 export const DELIVERY_AREA_LABEL = 'Jorhat Bypass to Dergaon';
 export const OTHER_ZONE_LABEL = 'Other (within Jorhat Bypass - Dergaon)';

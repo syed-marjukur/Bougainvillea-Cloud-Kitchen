@@ -64,7 +64,7 @@ export function FloatingCartBar({
                   </p>
                   <p className="truncate text-[11px] font-semibold text-saffron sm:text-xs">
                     {pricing.isFreeDeliveryUnlocked
-                      ? 'Free Delivery Unlocked!'
+                      ? 'Free Delivery Eligible!'
                       : `Add ${formatINR(pricing.amountRemainingForFreeDelivery)} more for free delivery`}
                   </p>
                 </div>

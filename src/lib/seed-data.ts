@@ -1,7 +1,7 @@
 import {
   BRAND_NAME,
   DEFAULT_CLOSE_HOUR_IST,
-  DEFAULT_DELIVERY_FEE,
+  DEFAULT_DELIVERY_POLICY_NOTE,
   DEFAULT_DELIVERY_ZONES,
   DEFAULT_FREE_DELIVERY_MIN,
   DEFAULT_OPEN_HOUR_IST,
@@ -32,7 +32,8 @@ export const SEED_STORE_SETTINGS: StoreSettings = {
   open_hour_ist: DEFAULT_OPEN_HOUR_IST,
   close_hour_ist: DEFAULT_CLOSE_HOUR_IST,
   free_delivery_threshold: DEFAULT_FREE_DELIVERY_MIN,
-  delivery_fee_below_threshold: DEFAULT_DELIVERY_FEE,
+  delivery_fee_below_threshold: 0,
+  delivery_policy_note: DEFAULT_DELIVERY_POLICY_NOTE,
   delivery_area_label: DELIVERY_AREA_LABEL,
   delivery_zones: [...DEFAULT_DELIVERY_ZONES],
   force_closed: false,

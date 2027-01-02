@@ -13,6 +13,7 @@ INSERT INTO public.store_settings (
   close_hour_ist,
   free_delivery_threshold,
   delivery_fee_below_threshold,
+  delivery_policy_note,
   delivery_area_label,
   delivery_zones,
   force_closed,
@@ -26,7 +27,8 @@ INSERT INTO public.store_settings (
   9,
   21,
   350,
-  30,
+  0,
+  'Delivery charge (if any) confirmed by kitchen on WhatsApp',
   'Jorhat Bypass to Dergaon',
   '[
     "Jorhat Bypass",
