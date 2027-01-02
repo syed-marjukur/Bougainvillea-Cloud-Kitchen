@@ -390,7 +390,8 @@ function MenuItemForm({
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
                   {cat.name}
-                  {cat.is_sunday_only ? ' (Sunday Special)' : ''}
+                  {cat.is_sunday_only ? ' (Sundays Only)' : ''}
+                  {!cat.is_active ? ' (Hidden)' : ''}
                 </option>
               ))}
             </select>

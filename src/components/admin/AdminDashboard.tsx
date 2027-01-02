@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ChefHat,
   ExternalLink,
+  FolderKanban,
   Loader2,
   LogOut,
   Power,
@@ -20,6 +21,7 @@ import {
   toggleSundayOverrideAction,
 } from '@/lib/actions/settings';
 import { useToast } from '@/components/ui/ToastProvider';
+import { CategoryManager } from './CategoryManager';
 import { MenuManager } from './MenuManager';
 import { StoreSettingsPanel } from './StoreSettingsPanel';
 import { cn } from '@/lib/utils';
@@ -36,14 +38,30 @@ interface AdminDashboardProps {
   initialData: AdminDashboardData;
 }
 
-type AdminTab = 'menu' | 'settings';
+type AdminTab = 'menu' | 'categories' | 'settings';
 
 export function AdminDashboard({ initialData }: AdminDashboardProps) {
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('menu');
+  const [categories, setCategories] = useState<Category[]>(
+    initialData.categories
+  );
   const [items, setItems] = useState<MenuItem[]>(initialData.items);
   const [settings, setSettings] = useState<StoreSettings>(initialData.settings);
+
+  function handleCategoryDeleted(deletedId: string, movedToId?: string) {
+    setCategories((prev) => prev.filter((c) => c.id !== deletedId));
+    if (movedToId) {
+      setItems((prev) =>
+        prev.map((item) =>
+          item.category_id === deletedId
+            ? { ...item, category_id: movedToId }
+            : item
+        )
+      );
+    }
+  }
 
   const [togglingForceClosed, setTogglingForceClosed] = useState(false);
   const [togglingSunday, setTogglingSunday] = useState(false);
@@ -139,7 +157,7 @@ export function AdminDashboard({ initialData }: AdminDashboardProps) {
   }
 
   return (
-    <div className="min-h-dvh pb-8">
+    <div className="min-h-dvh overflow-x-clip pb-8">
       {/* Sticky Compact Header */}
       <header className="sticky top-0 z-40 border-b border-[#E5DAC2] bg-[#0A3B2C] text-white shadow-sm">
         <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
@@ -329,11 +347,11 @@ export function AdminDashboard({ initialData }: AdminDashboardProps) {
           </button>
         </section>
 
-        {/* Accessible 2-Tab Switcher */}
+        {/* Accessible 3-Tab Switcher */}
         <div
           role="tablist"
           aria-label="Kitchen admin sections"
-          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#E5DAC2] bg-[#F3E9D2]/80 p-1"
+          className="grid grid-cols-3 gap-1 rounded-2xl border border-[#E5DAC2] bg-[#F3E9D2]/80 p-1 sm:gap-1.5"
         >
           <button
             id="tab-menu"
@@ -343,14 +361,33 @@ export function AdminDashboard({ initialData }: AdminDashboardProps) {
             aria-controls="panel-menu"
             onClick={() => setActiveTab('menu')}
             className={cn(
-              'flex min-h-[44px] items-center justify-center gap-2 rounded-xl text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A3B2C]',
+              'flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A3B2C] sm:gap-2 sm:px-2 sm:text-sm',
               activeTab === 'menu'
                 ? 'bg-[#0A3B2C] text-white shadow-sm'
                 : 'text-[#1E2622] hover:bg-white/60'
             )}
           >
-            <UtensilsCrossed className="h-4 w-4" aria-hidden="true" />
-            <span>Menu Manager</span>
+            <UtensilsCrossed className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+            <span className="truncate">Menu</span>
+          </button>
+
+          <button
+            id="tab-categories"
+            type="button"
+            role="tab"
+            data-testid="admin-tab-categories"
+            aria-selected={activeTab === 'categories'}
+            aria-controls="panel-categories"
+            onClick={() => setActiveTab('categories')}
+            className={cn(
+              'flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A3B2C] sm:gap-2 sm:px-2 sm:text-sm',
+              activeTab === 'categories'
+                ? 'bg-[#0A3B2C] text-white shadow-sm'
+                : 'text-[#1E2622] hover:bg-white/60'
+            )}
+          >
+            <FolderKanban className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+            <span className="truncate">Categories</span>
           </button>
 
           <button
@@ -361,14 +398,14 @@ export function AdminDashboard({ initialData }: AdminDashboardProps) {
             aria-controls="panel-settings"
             onClick={() => setActiveTab('settings')}
             className={cn(
-              'flex min-h-[44px] items-center justify-center gap-2 rounded-xl text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A3B2C]',
+              'flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A3B2C] sm:gap-2 sm:px-2 sm:text-sm',
               activeTab === 'settings'
                 ? 'bg-[#0A3B2C] text-white shadow-sm'
                 : 'text-[#1E2622] hover:bg-white/60'
             )}
           >
-            <Settings className="h-4 w-4" aria-hidden="true" />
-            <span>Store Settings</span>
+            <Settings className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+            <span className="truncate">Settings</span>
           </button>
         </div>
 
@@ -380,10 +417,26 @@ export function AdminDashboard({ initialData }: AdminDashboardProps) {
           hidden={activeTab !== 'menu'}
         >
           <MenuManager
-            categories={initialData.categories}
+            categories={categories}
             items={items}
             isMockMode={isMockMode}
             onItemsChange={setItems}
+            onOpenCategories={() => setActiveTab('categories')}
+          />
+        </div>
+
+        <div
+          id="panel-categories"
+          role="tabpanel"
+          aria-labelledby="tab-categories"
+          hidden={activeTab !== 'categories'}
+        >
+          <CategoryManager
+            categories={categories}
+            items={items}
+            isMockMode={isMockMode}
+            onCategoriesChange={setCategories}
+            onCategoryDeleted={handleCategoryDeleted}
           />
         </div>
 

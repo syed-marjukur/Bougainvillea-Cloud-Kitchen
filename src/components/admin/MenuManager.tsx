@@ -15,6 +15,7 @@ interface MenuManagerProps {
   items: MenuItem[];
   isMockMode: boolean;
   onItemsChange: (nextItems: MenuItem[]) => void;
+  onOpenCategories?: () => void;
 }
 
 export function MenuManager({
@@ -22,12 +23,19 @@ export function MenuManager({
   items,
   isMockMode,
   onItemsChange,
+  onOpenCategories,
 }: MenuManagerProps) {
   const { showToast } = useToast();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [soldOutOnly, setSoldOutOnly] = useState(false);
+
+  const effectiveSelectedCategoryId =
+    selectedCategoryId === 'all' ||
+    categories.some((c) => c.id === selectedCategoryId)
+      ? selectedCategoryId
+      : 'all';
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
@@ -60,7 +68,10 @@ export function MenuManager({
     return [...items]
       .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
       .filter((item) => {
-        if (selectedCategoryId !== 'all' && item.category_id !== selectedCategoryId) {
+        if (
+          effectiveSelectedCategoryId !== 'all' &&
+          item.category_id !== effectiveSelectedCategoryId
+        ) {
           return false;
         }
         if (soldOutOnly && item.is_available) {
@@ -73,7 +84,7 @@ export function MenuManager({
           (item.description?.toLowerCase().includes(q) ?? false)
         );
       });
-  }, [items, searchQuery, selectedCategoryId, soldOutOnly]);
+  }, [items, searchQuery, effectiveSelectedCategoryId, soldOutOnly]);
 
   function handleItemUpdated(updated: MenuItem) {
     onItemsChange(items.map((item) => (item.id === updated.id ? updated : item)));
@@ -218,11 +229,11 @@ export function MenuManager({
         <button
           type="button"
           role="tab"
-          aria-selected={selectedCategoryId === 'all'}
+          aria-selected={effectiveSelectedCategoryId === 'all'}
           onClick={() => setSelectedCategoryId('all')}
           className={cn(
             'min-h-[44px] shrink-0 rounded-full border px-4 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A3B2C]',
-            selectedCategoryId === 'all'
+            effectiveSelectedCategoryId === 'all'
               ? 'border-[#0A3B2C] bg-[#0A3B2C] text-white'
               : 'border-[#E5DAC2] bg-[#FFFDF7] text-[#1E2622] hover:bg-[#F3E9D2]'
           )}
@@ -232,7 +243,7 @@ export function MenuManager({
 
         {sortedCategories.map((cat) => {
           const count = items.filter((i) => i.category_id === cat.id).length;
-          const active = selectedCategoryId === cat.id;
+          const active = effectiveSelectedCategoryId === cat.id;
           return (
             <button
               key={cat.id}
@@ -253,6 +264,16 @@ export function MenuManager({
             </button>
           );
         })}
+
+        {onOpenCategories && (
+          <button
+            type="button"
+            onClick={onOpenCategories}
+            className="min-h-[44px] shrink-0 cursor-pointer rounded-full border border-dashed border-[#0A3B2C]/40 bg-white/70 px-3.5 text-xs font-bold text-[#0A3B2C] transition hover:bg-[#F3E9D2]"
+          >
+            + Manage
+          </button>
+        )}
       </div>
 
       {/* Dish List */}

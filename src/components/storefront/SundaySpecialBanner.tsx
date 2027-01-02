@@ -41,7 +41,7 @@ export function SundaySpecialBanner({
     <section
       id={`cat-${category.slug}`}
       className="scroll-mt-36"
-      aria-labelledby="sunday-special-heading"
+      aria-labelledby={`heading-${category.slug}`}
       data-testid="sunday-special-section"
       data-sunday-unlocked={String(isUnlocked)}
     >
@@ -56,12 +56,12 @@ export function SundaySpecialBanner({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <BrushRibbon
-                theme="purple"
+                theme={category.accent_theme}
                 title={category.name}
                 subtitle={category.description}
                 icon={<SunburstSVG className="h-5 w-5 text-saffron" />}
               />
-              <h2 id="sunday-special-heading" className="sr-only">
+              <h2 id={`heading-${category.slug}`} className="sr-only">
                 {category.name}
               </h2>
             </div>
@@ -93,10 +93,19 @@ export function SundaySpecialBanner({
                 aria-hidden="true"
               />
               <p>
-                Our slow-dum <strong className="text-purple">Hyderabadi</strong> and{' '}
-                <strong className="text-purple">Muradabadi Chicken Biryanis</strong> are
-                prepared fresh exclusively on Sundays. Preview portions &amp; prices below —
-                ordering unlocks every Sunday at <strong>9:00 AM IST</strong>.
+                {category.description ? (
+                  <>
+                    <strong className="text-purple">{category.name}:</strong>{' '}
+                    {category.description}{' '}
+                  </>
+                ) : (
+                  <>
+                    <strong className="text-purple">{category.name}</strong> is
+                    prepared fresh exclusively on Sundays.{' '}
+                  </>
+                )}
+                Preview portions &amp; prices below — ordering unlocks every
+                Sunday at <strong>9:00 AM IST</strong>.
               </p>
             </div>
           )}

@@ -501,6 +501,40 @@ async function run() {
       `landed on ${finalUrl.pathname}, supabase-missing-banner visible, scrollWidth=${adminOverflow}px, screenshot=${adminScreenshot}`
     );
 
+    // Check 5b: Admin demo mode Categories tab & Add Category modal
+    await adminPage.goto(`${BASE_URL}/admin?demo=1`, { waitUntil: 'networkidle' });
+    await adminPage.locator('[data-testid="admin-tab-categories"]').click();
+    await adminPage.locator('[data-testid="add-category-btn"]').waitFor({ state: 'visible', timeout: 5000 });
+    await adminPage.waitForTimeout(250);
+    const catCardsCount = await adminPage.locator('[data-testid^="admin-category-card-"]').count();
+    assert.equal(catCardsCount, 5, `Expected 5 category cards in demo admin, got ${catCardsCount}`);
+    const catAdminOverflow = await adminPage.evaluate(() => document.documentElement.scrollWidth);
+    if (catAdminOverflow > 375) {
+      const offenders = await adminPage.evaluate(() =>
+        Array.from(document.querySelectorAll('*'))
+          .filter((el) => el.getBoundingClientRect().right > 375.5)
+          .slice(0, 8)
+          .map((el) => ({
+            tag: el.tagName,
+            r: Math.round(el.getBoundingClientRect().right),
+            txt: (el.textContent || '').trim().slice(0, 32),
+          }))
+      );
+      console.log('Overflow offenders:', offenders);
+    }
+    assert.ok(catAdminOverflow <= 375, `Horizontal overflow on /admin?demo=1 Categories tab: ${catAdminOverflow}`);
+    const adminCatScreenshot = path.join(QA_DIR, 'admin-categories.png');
+    await adminPage.screenshot({ path: adminCatScreenshot, fullPage: false });
+
+    await adminPage.locator('[data-testid="add-category-btn"]').click();
+    await adminPage.locator('#cat-name').waitFor({ state: 'visible', timeout: 5000 });
+    await adminPage.keyboard.press('Escape');
+    record(
+      '5b. Admin Categories Tab & Modal (375x812)',
+      true,
+      `cards=${catCardsCount}, scrollWidth=${catAdminOverflow}px, screenshot=${adminCatScreenshot}`
+    );
+
     await adminCtx.close();
 
     // ── Check 6: Zero Errors / Hydration Warnings ────────────────────────────

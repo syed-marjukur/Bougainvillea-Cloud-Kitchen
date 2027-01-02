@@ -154,6 +154,14 @@ export function StorefrontShell({ initialData }: StorefrontShellProps) {
   const hasActiveFilters =
     searchQuery.trim().length > 0 || dietaryFilter !== 'all';
 
+  const visibleCategories = useMemo(
+    () =>
+      activeCategories.filter(
+        (cat) => (itemsByCategory.get(cat.id)?.length ?? 0) > 0
+      ),
+    [activeCategories, itemsByCategory]
+  );
+
   const isSundayOverrideActive =
     settings.force_show_sunday_special && !isActualSunday;
   const isSundayAfterHoursWarning =
@@ -218,7 +226,7 @@ export function StorefrontShell({ initialData }: StorefrontShellProps) {
           <HeroSection settings={settings} kitchenStatus={kitchenStatus} />
 
           <CategoryStickyBar
-            categories={activeCategories}
+            categories={visibleCategories}
             activeCategorySlug={activeCategorySlug}
             searchQuery={searchQuery}
             dietaryFilter={dietaryFilter}
